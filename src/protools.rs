@@ -163,6 +163,7 @@ pub(crate) fn convert(
                                 shape: i.foutshape,
                             },
                             chanmode: lane.side.filter(|_| file.stereo).map(|n| 3 + n),
+                            playback: None,
                         }),
                     }
                 })

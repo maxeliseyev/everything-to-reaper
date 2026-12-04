@@ -1,6 +1,7 @@
 //! One converter binary for the REAPER action and command-line use.
 #![forbid(unsafe_code)]
 
+mod ableton;
 mod binary;
 mod media;
 mod protools;
@@ -23,7 +24,7 @@ use tempfile::NamedTempFile;
 #[derive(Debug, Parser)]
 #[command(
     version,
-    about = "Convert Pro Tools (.ptx/.ptf), Nuendo (.npr) and Cubase (.cpr) projects to REAPER"
+    about = "Convert Pro Tools (.ptx/.ptf), Nuendo (.npr), Cubase (.cpr) and Ableton Live (.als) projects to REAPER"
 )]
 struct Cli {
     /// Source project; its format is detected by extension.
@@ -46,6 +47,7 @@ struct Cli {
 enum Format {
     ProTools,
     Steinberg,
+    Ableton,
 }
 
 fn format(input: &Path) -> Result<(Format, &str)> {
@@ -56,8 +58,9 @@ fn format(input: &Path) -> Result<(Format, &str)> {
     match ext.to_ascii_lowercase().as_str() {
         "ptx" | "ptf" => Ok((Format::ProTools, ext)),
         "cpr" | "npr" => Ok((Format::Steinberg, ext)),
+        "als" => Ok((Format::Ableton, ext)),
         _ => bail!(
-            "поддерживаются только .ptx, .ptf, .cpr и .npr: {}",
+            "поддерживаются только .ptx, .ptf, .cpr, .npr и .als: {}",
             input.display()
         ),
     }
@@ -117,6 +120,7 @@ fn convert(input: &Path, output: Option<&Path>, no_overwrite: bool) -> Result<()
     let (project, report) = match family {
         Format::ProTools => protools::convert(raw, &input, dir, &output),
         Format::Steinberg => steinberg::convert(raw, &input, dir, &output),
+        Format::Ableton => ableton::convert(&raw, &input, dir, &output),
     }
     .with_context(|| format!("не удалось разобрать {}", input.display()))?;
     let rpp = project.render(out_dir)?;

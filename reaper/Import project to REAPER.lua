@@ -1,4 +1,4 @@
--- @description Import Pro Tools, Cubase or Nuendo project
+-- @description Import Pro Tools, Cubase, Nuendo or Ableton Live project
 -- @about Keep the everything-to-reaper executable beside this action.
 
 local TITLE = "Импорт проекта в REAPER"
@@ -6,10 +6,10 @@ local function message(text) return reaper.MB(text, TITLE, 0) end
 
 local function select_output(src)
   local stem, ext = src:match("^(.*)%.([^./\\]+)$")
-  if not ext then return nil, "Выберите файл .ptx, .ptf, .cpr или .npr." end
+  if not ext then return nil, "Выберите файл .ptx, .ptf, .cpr, .npr или .als." end
   local lower = ext:lower()
   if lower == "ptx" or lower == "ptf" then ext = lower
-  elseif lower ~= "cpr" and lower ~= "npr" then return nil, "Выберите файл .ptx, .ptf, .cpr или .npr." end
+  elseif lower ~= "cpr" and lower ~= "npr" and lower ~= "als" then return nil, "Выберите файл .ptx, .ptf, .cpr, .npr или .als." end
 
   local base = stem .. " (from " .. ext .. ")"
   local out = base .. ".rpp"
@@ -86,7 +86,7 @@ local function open_project(out)
   reaper.Main_openProject(out)
 end
 
-local picked, src = reaper.GetUserFileNameForRead("", TITLE .. " — .ptx, .ptf, .cpr, .npr", "")
+local picked, src = reaper.GetUserFileNameForRead("", TITLE .. " — .ptx, .ptf, .cpr, .npr, .als", "")
 if not picked then return end
 local out, err, convert = select_output(src)
 if err then return message(err) end

@@ -1,0 +1,107 @@
+<REAPER_PROJECT 0.1 "7.0" 0
+  SAMPLERATE 48000 1 0
+  TEMPO 120.000000 3 4
+  MARKER 1 0.500000000 "Marker 1" 0
+  <TRACK
+    NAME "Folder"
+    VOLPAN 1.000000000 0.000000 -1 -1 1
+    MUTESOLO 0 0 0
+    ISBUS 1 1
+  >
+  <TRACK
+    NAME "Audio"
+    VOLPAN 1.000000000 -0.500000 -1 -1 1
+    MUTESOLO 0 0 0
+    ISBUS 0 0
+    <ITEM
+      POSITION 0.5000000000
+      LENGTH 0.5000000000
+      LOOP 0
+      MUTE 0 0
+      NAME "Клип"
+      FADEIN 0 0.0000000000 0 0 0 0 0
+      FADEOUT 0 0.0000000000 0 0 0 0 0
+      VOLPAN 0.750000000 0 1 -1
+      SOFFS 0.0000000000
+      <SOURCE WAVE
+        FILE "Audio/Clip.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.0000000000
+      LENGTH 0.5000000000
+      LOOP 0
+      MUTE 0 0
+      NAME "Клип"
+      FADEIN 0 0.0000000000 0 0 0 0 0
+      FADEOUT 0 0.0000000000 0 0 0 0 0
+      VOLPAN 0.750000000 0 1 -1
+      SOFFS 0.5000000000
+      <SOURCE WAVE
+        FILE "Audio/Clip.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.5000000000
+      LENGTH 1.0000000000
+      LOOP 0
+      MUTE 0 0
+      NAME "Клип"
+      FADEIN 0 0.0000000000 0 0 0 0 0
+      FADEOUT 0 0.0000000000 0 0 0 0 0
+      VOLPAN 0.750000000 0 1 -1
+      SOFFS 0.0000000000
+      <SOURCE WAVE
+        FILE "Audio/Processed.wav"
+      >
+    >
+    <ITEM
+      POSITION 2.7500000000
+      LENGTH 0.1000000000
+      LOOP 0
+      MUTE 0 0
+      NAME "Клип"
+      FADEIN 0 0.0200000000 0 0 0 0 0
+      FADEOUT 0 0.0000000000 0 0 0 0 0
+      VOLPAN 0.750000000 0 1 -1
+      SOFFS 0.2500000000
+      <SOURCE WAVE
+        FILE "Audio/Clip.wav"
+      >
+    >
+    <ITEM
+      POSITION 3.2500000000
+      LENGTH 0.7500000000
+      LOOP 0
+      MUTE 1 0
+      NAME "Клип"
+      FADEIN 0 0.0000000000 0 0 0 0 0
+      FADEOUT 0 0.0000000000 0 0 0 0 0
+      VOLPAN 0.750000000 0 1 -1
+      SOFFS 0.0000000000
+      <SOURCE WAVE
+        FILE "Audio/Clip.wav"
+      >
+    >
+  >
+  <TRACK
+    NAME "MIDI"
+    VOLPAN 1.000000000 0.000000 -1 -1 1
+    MUTESOLO 0 0 0
+    ISBUS 2 -1
+    <ITEM
+      POSITION 1.0000000000
+      LENGTH 0.5000000000
+      LOOP 0
+      MUTE 0 0
+      NAME "MIDI part"
+      <SOURCE MIDI
+        HASDATA 1 480 QN
+        E 0 90 3c 64
+        E 240 80 3c 20
+        E 0 b0 01 40
+        E 240 b0 7b 00
+      >
+    >
+  >
+>

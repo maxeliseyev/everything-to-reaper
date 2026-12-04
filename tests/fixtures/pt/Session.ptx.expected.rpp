@@ -1,0 +1,121 @@
+<REAPER_PROJECT 0.1 "7.0" 0
+  SAMPLERATE 48000 1 0
+  TEMPO 120.000000 4 4
+  <TEMPOENVEX
+    ACT 1 -1
+    PT 0.000000000000 120.0000000000 1
+    PT 0.500000000000 90.0000000000 1
+  >
+  MARKER 1 1.166666667 "Start" 0
+  CURSOR 0.100000
+  <TRACK
+    NAME "Stereo L"
+    VOLPAN 1 -1.000000 -1 -1 1
+    <ITEM
+      POSITION 0.1000000000
+      LENGTH 1.0100000000
+      LOOP 0
+      NAME "First"
+      FADEIN 0 0.0000000000 0 0 0 0 0
+      FADEOUT 1 0.0200000000 0 1 0 0 0
+      SOFFS 0.0250000000
+      CHANMODE 3
+      <SOURCE WAVE
+        FILE "Audio Files/Stereo.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.0900000000
+      LENGTH 1.0100000000
+      LOOP 0
+      NAME "Second"
+      FADEIN 1 0.0200000000 0 1 0 0 0
+      FADEOUT 0 0.0000000000 0 0 0 0 0
+      SOFFS 0.0150000000
+      CHANMODE 3
+      <SOURCE WAVE
+        FILE "Audio Files/Stereo.wav"
+      >
+    >
+    <ITEM
+      POSITION 2.1000000000
+      LENGTH 1.0000000000
+      LOOP 0
+      NAME "Missing [флаг]"
+      FADEIN 0 0.0000000000 0 0 0 0 0
+      FADEOUT 0 0.0000000000 0 0 0 0 0
+      SOFFS 0.0250000000
+      <SOURCE WAVE
+        FILE "Audio Files/Missing.wav"
+      >
+    >
+    <ITEM
+      POSITION 3.3333333333
+      LENGTH 0.5000000000
+      LOOP 0
+      NAME "First"
+      FADEIN 0 0.0000000000 0 0 0 0 0
+      FADEOUT 0 0.0000000000 0 0 0 0 0
+      SOFFS 0.0250000000
+      CHANMODE 3
+      <SOURCE WAVE
+        FILE "Audio Files/Stereo.wav"
+      >
+    >
+  >
+  <TRACK
+    NAME "Stereo R"
+    VOLPAN 1 1.000000 -1 -1 1
+    <ITEM
+      POSITION 0.1000000000
+      LENGTH 1.0100000000
+      LOOP 0
+      NAME "First"
+      FADEIN 0 0.0000000000 0 0 0 0 0
+      FADEOUT 1 0.0200000000 0 1 0 0 0
+      SOFFS 0.0250000000
+      CHANMODE 4
+      <SOURCE WAVE
+        FILE "Audio Files/Stereo.wav"
+      >
+    >
+    <ITEM
+      POSITION 1.0900000000
+      LENGTH 1.0100000000
+      LOOP 0
+      NAME "Second"
+      FADEIN 1 0.0200000000 0 1 0 0 0
+      FADEOUT 0 0.0000000000 0 0 0 0 0
+      SOFFS 0.0150000000
+      CHANMODE 4
+      <SOURCE WAVE
+        FILE "Audio Files/Stereo.wav"
+      >
+    >
+    <ITEM
+      POSITION 2.1000000000
+      LENGTH 1.0000000000
+      LOOP 0
+      NAME "Missing [флаг]"
+      FADEIN 0 0.0000000000 0 0 0 0 0
+      FADEOUT 0 0.0000000000 0 0 0 0 0
+      SOFFS 0.0250000000
+      <SOURCE WAVE
+        FILE "Audio Files/Missing.wav"
+      >
+    >
+    <ITEM
+      POSITION 3.3333333333
+      LENGTH 0.5000000000
+      LOOP 0
+      NAME "First"
+      FADEIN 0 0.0000000000 0 0 0 0 0
+      FADEOUT 0 0.0000000000 0 0 0 0 0
+      SOFFS 0.0250000000
+      CHANMODE 4
+      <SOURCE WAVE
+        FILE "Audio Files/Stereo.wav"
+      >
+    >
+  >
+>

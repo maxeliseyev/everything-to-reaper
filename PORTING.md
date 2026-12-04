@@ -27,3 +27,9 @@
 ## Verification
 
 `cargo build --release --locked`, `cargo test --locked`, `cargo clippy --locked --all-targets --all-features -- -D warnings`, `lua tests/reaper_action.lua`.
+
+## Ableton Live
+
+`ableton.rs` and `ableton/` are new Rust code without a Python original. Arrangement times are beats; warped loop positions and fades are beats, unwarped loop positions are source seconds. Loops are written as one item per pass. A warped pass with a constant speed becomes `PLAYRATE`; otherwise the item gets stretch markers (`SM item-time source-time`, checked in REAPER with an audio accessor). Tempo ramps become 1/16 steps in both the positions and the tempo envelope.
+
+Checked on private Live 11.0/11.3 sets: two REAPER renders aligned with the original Live bounces (onset correlation per 10 s window). Fades of unwarped clips (assumed seconds), tempo automation and meter changes are only covered by synthetic tests or not at all.

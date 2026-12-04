@@ -120,6 +120,7 @@ pub(crate) fn convert(
                             fin: p.fin,
                             fout: p.fout,
                             chanmode: None,
+                            playback: None,
                         }),
                     }
                 })

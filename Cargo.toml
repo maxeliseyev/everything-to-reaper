@@ -7,6 +7,8 @@ edition = "2024"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 encoding_rs = "0.8"
+flate2 = "1"
+roxmltree = "0.20"
 tempfile = "3"
 unicode-normalization = "0.1"
 walkdir = "2"

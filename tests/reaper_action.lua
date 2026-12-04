@@ -50,10 +50,11 @@ run({src = "/music/Project.NPR", out = "/music/Project (from NPR).rpp", calls = 
 run({src = "/music/Project.NPR", out = "/music/Project (from NPR).rpp", calls = 1, current = "/music/Other.rpp", tabs = 1, tab_failure = true, dialogs = 1})
 run({src = "/music/Project.cpr", out = "/music/Project (from cpr).rpp", calls = 1, failure = true, dialogs = 1})
 run({src = "/music/Project.cpr", runner = false, dialogs = 1})
+run({src = "/music/Set.als", out = "/music/Set (from als).rpp", calls = 1, opens = true})
 run({src = "/music/Project.ptf", out = "/music/Project (from ptf).rpp", answer = 6,
   files = { ["/music/Project (from ptf).rpp"] = true }, opens = true, dirty = true, tabs = 1, dialogs = 1})
 run({src = "/music/Project.ptf", out = "/music/Project (from ptf) 3.rpp", answer = 7,
   files = { ["/music/Project (from ptf).rpp"] = true, ["/music/Project (from ptf) 2.rpp"] = true }, calls = 1, opens = true, dialogs = 1})
 run({src = "/music/Project.ptf", answer = 2, files = { ["/music/Project (from ptf).rpp"] = true }, dialogs = 1})
 
-print("REAPER action: 10 scenarios passed")
+print("REAPER action: 11 scenarios passed")

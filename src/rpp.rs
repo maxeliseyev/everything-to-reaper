@@ -68,6 +68,17 @@ pub(crate) struct Audio {
     pub fin: Fade,
     pub fout: Fade,
     pub chanmode: Option<usize>,
+    pub playback: Option<Playback>,
+}
+
+/// Time stretching of an audio take; absent means the source plays unchanged.
+#[derive(Debug)]
+pub(crate) struct Playback {
+    pub rate: f64,
+    pub preserve_pitch: bool,
+    pub semitones: f64,
+    /// Stretch markers as (item time, source time); empty for a constant rate.
+    pub markers: Vec<(f64, f64)>,
 }
 
 #[derive(Debug)]
@@ -199,9 +210,33 @@ impl Audio {
             .ok()
             .filter(|rel| !rel.to_string_lossy().starts_with(".."))
             .unwrap_or(&self.path);
+        if let Some(play) = &self.playback {
+            writeln!(
+                out,
+                "      PLAYRATE {:.12} {} {:.6} -1 0 0.0025",
+                play.rate,
+                u8::from(play.preserve_pitch),
+                play.semitones
+            )?;
+            if !play.markers.is_empty() {
+                out.push_str("      SM");
+                for (i, (time, source)) in play.markers.iter().enumerate() {
+                    let sep = if i == 0 { "" } else { " +" };
+                    write!(out, "{sep} {time:.10} {source:.10}")?;
+                }
+                out.push('\n');
+            }
+        }
+        let extension = file.extension().map(|e| e.to_ascii_lowercase());
+        let kind = match extension.as_ref().and_then(|e| e.to_str()) {
+            Some("mp3") => "MP3",
+            Some("flac") => "FLAC",
+            Some("ogg") => "VORBIS",
+            _ => "WAVE",
+        };
         writeln!(
             out,
-            "      <SOURCE WAVE\n        FILE {}\n      >",
+            "      <SOURCE {kind}\n        FILE {}\n      >",
             quote(&file.to_string_lossy())
         )
     }

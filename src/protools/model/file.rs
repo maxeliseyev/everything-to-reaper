@@ -1,25 +1,35 @@
 //! XOR decoding and nested block scanning for Pro Tools sessions.
+mod decode;
+
 use anyhow::{Result, bail, ensure};
 
-use crate::binary::{Binary, Endian};
+use super::Model;
+use crate::{
+    binary::{Binary, Endian},
+    report::Warnings,
+};
 
 #[derive(Debug)]
-pub(super) struct Block {
-    pub kind: u16,
-    pub start: usize,
-    pub body: usize,
-    pub end: usize,
-    pub children: Vec<usize>,
+struct Block {
+    kind: u16,
+    start: usize,
+    body: usize,
+    end: usize,
+    children: Vec<usize>,
 }
 
 #[derive(Debug)]
-pub(super) struct Session {
-    pub bin: Binary,
-    pub blocks: Vec<Block>,
+struct Session {
+    bin: Binary,
+    blocks: Vec<Block>,
+}
+
+pub(in crate::protools) fn read(raw: Vec<u8>, warn: &mut Warnings) -> Result<Model> {
+    Session::read(raw)?.model(warn)
 }
 
 impl Session {
-    pub fn read(mut data: Vec<u8>) -> Result<Self> {
+    fn read(mut data: Vec<u8>) -> Result<Self> {
         ensure!(
             data.len() >= 0x20 && &data[1..17] == b"0010111100101011",
             "это не файл сессии Pro Tools"
@@ -86,7 +96,7 @@ impl Session {
         Ok(Self { bin, blocks })
     }
 
-    pub fn first(&self, kind: u16) -> Result<&Block> {
+    fn first(&self, kind: u16) -> Result<&Block> {
         self.blocks
             .iter()
             .skip(1)
@@ -94,27 +104,27 @@ impl Session {
             .ok_or_else(|| anyhow::anyhow!("нет блока Pro Tools 0x{kind:x}"))
     }
 
-    pub fn children<'a>(&'a self, b: &'a Block, kind: u16) -> impl Iterator<Item = &'a Block> {
+    fn children<'a>(&'a self, b: &'a Block, kind: u16) -> impl Iterator<Item = &'a Block> {
         b.children
             .iter()
             .map(|&id| &self.blocks[id])
             .filter(move |b| b.kind == kind)
     }
 
-    pub fn child<'a>(&'a self, b: &'a Block, kind: u16) -> Result<&'a Block> {
+    fn child<'a>(&'a self, b: &'a Block, kind: u16) -> Result<&'a Block> {
         self.children(b, kind)
             .next()
             .ok_or_else(|| anyhow::anyhow!("нет дочернего блока Pro Tools 0x{kind:x}"))
     }
 
-    pub fn list(&self, outer: u16, inner: u16) -> impl Iterator<Item = &Block> {
+    fn list(&self, outer: u16, inner: u16) -> impl Iterator<Item = &Block> {
         self.children(&self.blocks[0], outer)
             .next()
             .into_iter()
             .flat_map(move |b| self.children(b, inner))
     }
 
-    pub fn string(&self, at: usize) -> Result<(String, usize)> {
+    fn string(&self, at: usize) -> Result<(String, usize)> {
         let n = self.bin.size(at)?;
         Ok((
             String::from_utf8_lossy(self.bin.bytes(at + 4, n)?).into_owned(),

@@ -4,9 +4,9 @@
 
 | Python source | Rust / Lua |
 | --- | --- |
-| `ptfile.py`: `unscramble`, `Block`, `Session` | `protools/file.rs`: `Session::read`, flat block arena |
-| `ptsession.py`: `Model`, playlist data, tempo, markers | `protools/model.rs` |
-| `Model.render`, `_apply`, `window`, `resolve_overlaps` | `protools/timeline.rs` |
+| `ptfile.py`: `unscramble`, `Block`, `Session` | `protools/model/file.rs`: `Session::read`, flat block arena |
+| `ptsession.py`: `Model`, playlist data, tempo, markers | `protools/model.rs` and `protools/model/file/decode.rs` |
+| `Model.render`, `_apply`, `window`, `resolve_overlaps` | `protools/model/timeline.rs` |
 | `protools2rpp.py`: `Converter`, audio lookup / channels, report | `protools.rs`, `media.rs` |
 | `stein_format.py`: `load`, `Node` | `steinberg/file.rs`: `Tree::read`, flat node arena |
 | `steinberg2rpp.py`: track tree, channel, units, tempo, markers | `steinberg.rs` |

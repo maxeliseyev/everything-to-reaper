@@ -1,14 +1,14 @@
 //! Expand groups and resolve playlist fades and overlaps in sample units.
-use super::model::{Entry, Fade, Model, Target};
+use super::{Entry, Fade, Model, RenderedTrack, SessionInfo, Target, Timeline, seconds};
 use crate::report::Warnings;
 
 #[derive(Debug, Clone)]
-pub(super) struct Piece {
+pub(in crate::protools) struct Piece<'a> {
     pub pos: i64,
     pub len: i64,
     pub offset: i64,
     pub file: usize,
-    pub clip: usize,
+    pub name: &'a str,
     pub flag: bool,
     pub fin: i64,
     pub fout: i64,
@@ -16,7 +16,7 @@ pub(super) struct Piece {
     pub foutshape: u8,
 }
 
-impl Piece {
+impl Piece<'_> {
     pub fn end(&self) -> i64 {
         self.pos + self.len
     }
@@ -43,14 +43,56 @@ impl Piece {
 }
 
 impl Model {
-    pub fn render(
+    pub(in crate::protools) fn render(&self, warn: &mut Warnings) -> Timeline<'_> {
+        let mut overlaps_trimmed = 0;
+        let tracks = self
+            .tracks
+            .active
+            .iter()
+            .map(|track| {
+                let playlists = track
+                    .playlists
+                    .iter()
+                    .map(|playlist| {
+                        let (pieces, trimmed) =
+                            resolve_overlaps(self.expand(playlist, 0, false, 0, warn));
+                        overlaps_trimmed += trimmed;
+                        pieces
+                    })
+                    .collect();
+                RenderedTrack {
+                    name: &track.name,
+                    playlists,
+                }
+            })
+            .collect();
+        let tempo = self
+            .tempo
+            .iter()
+            .map(|&(beat, bpm)| (seconds(beat, &self.tempo), bpm))
+            .collect();
+        Timeline {
+            info: SessionInfo {
+                rate: self.rate,
+                tempo,
+                markers: &self.markers,
+                other_tracks: &self.tracks.other,
+                alternates: &self.tracks.alternates,
+            },
+            media_names: self.files.iter().map(|file| file.name.as_str()).collect(),
+            tracks,
+            overlaps_trimmed,
+        }
+    }
+
+    fn expand(
         &self,
         entries: &[Entry],
         origin: i64,
         flagged: bool,
         depth: usize,
         warn: &mut Warnings,
-    ) -> Vec<Piece> {
+    ) -> Vec<Piece<'_>> {
         let mut items = Vec::new();
         let mut fades = Vec::new();
         for e in entries {
@@ -73,7 +115,7 @@ impl Model {
                         continue;
                     };
                     for mut item in
-                        self.render(&self.inner[list], pos - g.offset, flag, depth + 1, warn)
+                        self.expand(&self.inner[list], pos - g.offset, flag, depth + 1, warn)
                     {
                         let a = item.pos.max(pos);
                         let b = item.end().min(pos + g.len);
@@ -103,7 +145,7 @@ impl Model {
                         len: clip.len,
                         offset: clip.offset,
                         file: clip.file,
-                        clip: id,
+                        name: &clip.name,
                         flag,
                         fin: 0,
                         fout: 0,
@@ -119,7 +161,7 @@ impl Model {
         items
     }
 
-    fn apply_fade(&self, items: &mut [Piece], point: i64, fade: &Fade, warn: &mut Warnings) {
+    fn apply_fade(&self, items: &mut [Piece<'_>], point: i64, fade: &Fade, warn: &mut Warnings) {
         let start = point - fade.pre;
         let end = start + fade.total;
         let shape = u8::from(fade.kind == 1);
@@ -150,9 +192,9 @@ impl Model {
     }
 }
 
-pub(super) fn resolve_overlaps(items: Vec<Piece>) -> (Vec<Piece>, usize) {
+fn resolve_overlaps(items: Vec<Piece<'_>>) -> (Vec<Piece<'_>>, usize) {
     let mut cut = 0;
-    let mut done: Vec<Piece> = Vec::new();
+    let mut done: Vec<Piece<'_>> = Vec::new();
     for top in items {
         let mut kept = Vec::new();
         let (s, e) = (top.pos, top.end());

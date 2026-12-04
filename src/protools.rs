@@ -1,7 +1,5 @@
 //! Import Pro Tools audio playlists, tempo, and memory locations.
-mod file;
 mod model;
-mod timeline;
 
 use std::{
     collections::BTreeSet,
@@ -16,19 +14,19 @@ use crate::{
     report::{self, Warnings},
     rpp::{self, Audio, Item, Project, Source},
 };
-use model::{Model, seconds};
-use timeline::{Piece, resolve_overlaps};
+use model::{Piece, SessionInfo, Timeline};
 
 #[derive(Debug)]
-struct Lane {
+struct Lane<'a> {
     name: String,
     pan: f64,
     side: Option<usize>,
-    items: Vec<Piece>,
+    items: Vec<Piece<'a>>,
 }
 
 #[derive(Debug)]
-struct Media {
+struct Media<'a> {
+    name: &'a str,
     found: Option<PathBuf>,
     stereo: bool,
 }
@@ -40,33 +38,34 @@ pub(crate) fn convert(
     output: &Path,
 ) -> Result<(Project, String)> {
     let mut warn = Warnings::default();
-    let m = Model::read(raw, &mut warn)?;
+    let model = model::read(raw, &mut warn)?;
+    let Timeline {
+        info,
+        media_names,
+        tracks,
+        overlaps_trimmed,
+    } = model.render(&mut warn);
+    let track_count = tracks.len();
     let index = MediaIndex::new(dir);
-    let mut files: Vec<_> = m
-        .files
-        .iter()
-        .map(|f| Media {
-            found: index.protools(&f.name).map(Path::to_owned),
+    let mut files: Vec<_> = media_names
+        .into_iter()
+        .map(|name| Media {
+            name,
+            found: index.protools(name).map(Path::to_owned),
             stereo: false,
         })
         .collect();
     let mut checked = BTreeSet::new();
     let mut lanes = Vec::new();
-    let mut cuts = 0;
-    for track in &m.tracks {
-        let mut playlists = Vec::new();
-        for p in &track.playlists {
-            let (items, cut) = resolve_overlaps(m.render(p, 0, false, 0, &mut warn));
-            cuts += cut;
-            for it in &items {
-                if checked.insert(it.file) {
-                    let file = &mut files[it.file];
-                    if let Some(path) = &file.found {
-                        file.stereo = media::channels(path)? == 2;
-                    }
+    for track in tracks {
+        let playlists = track.playlists;
+        for it in playlists.iter().flatten() {
+            if checked.insert(it.file) {
+                let file = &mut files[it.file];
+                if let Some(path) = &file.found {
+                    file.stereo = media::channels(path)? == 2;
                 }
             }
-            playlists.push(items);
         }
         let merged = match playlists.as_slice() {
             [l, r] => {
@@ -81,7 +80,7 @@ pub(crate) fn convert(
         if merged {
             if let Some(items) = playlists.into_iter().next() {
                 lanes.push(Lane {
-                    name: track.name.clone(),
+                    name: track.name.to_owned(),
                     pan: 0.0,
                     side: None,
                     items,
@@ -111,14 +110,15 @@ pub(crate) fn convert(
     }
 
     let text = report(
-        &m,
+        &info,
+        track_count,
         &lanes,
         &files,
-        cuts,
+        overlaps_trimmed,
         &warn,
         report::heading(input, output),
     )?;
-    let rate = f64::from(m.rate);
+    let rate = f64::from(info.rate);
     let cursor = lanes
         .iter()
         .flat_map(|t| t.items.iter().map(|i| i.pos))
@@ -139,15 +139,15 @@ pub(crate) fn convert(
                     let path = file
                         .found
                         .clone()
-                        .unwrap_or_else(|| dir.join("Audio Files").join(&m.files[i.file].name));
-                    let name = &m.clips[i.clip].name;
+                        .unwrap_or_else(|| dir.join("Audio Files").join(file.name));
+                    let name = i.name;
                     Item {
                         pos: i.pos as f64 / rate,
                         len: i.len as f64 / rate,
                         name: if i.flag {
                             format!("{name} [флаг]")
                         } else {
-                            name.clone()
+                            name.to_owned()
                         },
                         mute: None,
                         source: Source::Audio(Audio {
@@ -169,21 +169,19 @@ pub(crate) fn convert(
                 .collect(),
         })
         .collect();
-    let tempo_map = if m.tempo.len() > 1 {
-        m.tempo
-            .iter()
-            .map(|&(beat, bpm)| (seconds(beat, &m.tempo), bpm))
-            .collect()
+    let bpm = info.tempo[0].1;
+    let tempo_map = if info.tempo.len() > 1 {
+        info.tempo
     } else {
         Vec::new()
     };
     Ok((
         Project {
-            rate: m.rate,
-            bpm: m.tempo[0].1,
+            rate: info.rate,
+            bpm,
             meter: (4, 4),
             tempo_map,
-            markers: m.markers,
+            markers: info.markers.to_vec(),
             cursor,
             tracks,
         },
@@ -197,9 +195,10 @@ fn clock(samples: i64, rate: u32) -> String {
 }
 
 fn report(
-    m: &Model,
-    lanes: &[Lane],
-    files: &[Media],
+    info: &SessionInfo<'_>,
+    track_count: usize,
+    lanes: &[Lane<'_>],
+    files: &[Media<'_>],
     cuts: usize,
     warn: &Warnings,
     mut text: String,
@@ -207,13 +206,13 @@ fn report(
     let items = lanes.iter().flat_map(|t| &t.items);
     let used: BTreeSet<_> = items
         .clone()
-        .map(|i| (&m.files[i.file].name, &files[i.file].found))
+        .map(|i| (files[i.file].name, &files[i.file].found))
         .collect();
     let missing: Vec<_> = used
         .iter()
         .filter_map(|(name, path)| path.is_none().then_some(*name))
         .collect();
-    let tempo = m
+    let tempo = info
         .tempo
         .iter()
         .map(|&(_, b)| report::bpm(b))
@@ -222,13 +221,13 @@ fn report(
     writeln!(
         text,
         "Частота {} Гц; темп {tempo}; маркеров: {}",
-        m.rate,
-        m.markers.len()
+        info.rate,
+        info.markers.len()
     )?;
     writeln!(
         text,
         "Дорожек Pro Tools: {}, дорожек в REAPER: {}; аудиоайтемов: {}",
-        m.tracks.len(),
+        track_count,
         lanes.len(),
         items.count()
     )?;
@@ -264,22 +263,27 @@ fn report(
             .min()
             .zip(lane.items.iter().map(Piece::end).max())
         {
-            write!(text, "; {} - {}", clock(start, m.rate), clock(end, m.rate))?;
+            write!(
+                text,
+                "; {} - {}",
+                clock(start, info.rate),
+                clock(end, info.rate)
+            )?;
         }
         text.push('\n');
     }
-    if !m.other_tracks.is_empty() {
+    if !info.other_tracks.is_empty() {
         writeln!(
             text,
             "\nНе аудиодорожки (не перенесены): {}",
-            m.other_tracks.join(", ")
+            info.other_tracks.join(", ")
         )?;
     }
-    if !m.alternates.is_empty() {
+    if !info.alternates.is_empty() {
         writeln!(
             text,
             "\nНеактивные плейлисты (не перенесены):\n  {}",
-            m.alternates.join(", ")
+            info.alternates.join(", ")
         )?;
     }
     Ok(text)

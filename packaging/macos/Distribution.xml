@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>Everything to REAPER</title>
+    <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+    <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
+    <allowed-os-versions>
+        <os-version min="11.0"/>
+    </allowed-os-versions>
+    <conclusion file="Conclusion.html" mime-type="text/html" uti="public.html"/>
+    <choices-outline>
+        <line choice="converter"/>
+    </choices-outline>
+    <choice id="converter" visible="false">
+        <pkg-ref id="io.github.maxeliseyev.everything-to-reaper"/>
+    </choice>
+    <pkg-ref id="io.github.maxeliseyev.everything-to-reaper">converter.pkg</pkg-ref>
+</installer-gui-script>

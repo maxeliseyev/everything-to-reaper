@@ -2,7 +2,15 @@
 
 Одно действие в REAPER для импорта сессий **Pro Tools** (`.ptx`, `.ptf`) и проектов **Cubase / Nuendo** (`.cpr`, `.npr`). Lua открывает диалог выбора файла, а нативный Rust-бинарник делает конвертацию. Для использования не нужны терминал, Python, Rust, SWS, Pro Tools, Cubase или Nuendo.
 
-## Установка в REAPER
+## Установка на macOS
+
+Открой универсальный `.pkg` (Apple Silicon / Intel, macOS 11+). Он устанавливает скрипт и конвертер в `~/Library/Application Support/REAPER/Scripts/Everything to REAPER`. Затем один раз добавь скрипт через **Actions → Show action list → New action → Load ReaScript** и при желании назначь его на тулбар.
+
+[Как собрать, подписать и нотарифицировать установщик →](packaging/macos/README.md)
+
+## Ручная установка в REAPER
+
+Для Windows, Linux или REAPER с нестандартной ресурсной папкой:
 
 1. Положи **два файла в одну папку**: `reaper/Import project to REAPER.lua` и бинарник `everything-to-reaper` (на Windows — `everything-to-reaper.exe`). Можно положить их в `Scripts/Everything to REAPER` внутри ресурсной папки REAPER: **Options → Show REAPER resource path in explorer/finder**.
 2. Открой **Actions → Show action list → New action → Load ReaScript** и выбери `Import project to REAPER.lua`.

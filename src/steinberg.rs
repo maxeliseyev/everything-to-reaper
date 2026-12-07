@@ -1,7 +1,8 @@
-//! Import Cubase / Nuendo projects with fixed tempo and per-object time bases.
+//! Import Cubase / Nuendo projects with their tempo map and per-object time bases.
 mod audio;
 mod file;
 mod midi;
+mod tempo;
 
 use std::{collections::BTreeSet, fmt::Write as _, path::Path};
 
@@ -10,10 +11,11 @@ use anyhow::{Result, ensure};
 use crate::{
     binary::{Binary, find},
     report::{self, Warnings},
-    rpp::{self, Audio, Folder, Item, MIDI_PPQ, Project, Source, TrackState},
+    rpp::{self, Audio, Folder, Item, Project, Source, TrackState},
 };
 use audio::{AudioPool, Overlaps, Piece};
 use file::{Node, Tree};
+use tempo::{Base, Clock};
 
 const TRACKS: &[&str] = &[
     "MAudioTrackEvent",
@@ -59,17 +61,22 @@ pub(crate) fn convert(
 ) -> Result<(Project, String)> {
     let tree = Tree::read(raw)?;
     let mut warn = Warnings::default();
-    let (bpm, meter) = tempo(&tree, &mut warn)?;
-    let spt = 60.0 / bpm / f64::from(MIDI_PPQ);
+    let tempo = tempo::read(&tree, &mut warn)?;
+    let clock = &tempo.clock;
     let mut pool = AudioPool::new(&tree, dir);
-    let tracks = read_tracks(&tree, &mut pool, spt, &mut warn)?;
+    let tracks = read_tracks(&tree, &mut pool, clock, &mut warn)?;
     let rate = pool.project_rate();
-    let markers = markers(&tree, spt, &mut warn)?;
+    let markers = markers(&tree, clock, &mut warn)?;
     let project = Project {
         rate,
-        bpm,
-        meter,
-        tempo_map: Vec::new(),
+        bpm: clock.initial(),
+        meter: tempo.meter,
+        tempo_map: clock.envelope(),
+        meters: tempo
+            .meters
+            .iter()
+            .map(|&(tick, meter)| (clock.time(Base::Musical, tick), meter))
+            .collect(),
         markers,
         cursor: None,
         tracks: Vec::new(),
@@ -141,36 +148,6 @@ pub(crate) fn convert(
     Ok((Project { tracks, ..project }, text))
 }
 
-fn tempo(tree: &Tree, warn: &mut Warnings) -> Result<(f64, (u16, u16))> {
-    let mut tempo = 120.0;
-    let mut meter = (4, 4);
-    for n in &tree.nodes {
-        if n.class == "MTempoTrackEvent" {
-            ensure!(n.end - n.start >= 10, "неполный блок темпа");
-            let count = tree.bin.u32(n.start)?;
-            let fixed = tree.bin.f32(n.end - 10)?;
-            let use_fixed = tree.bin.u16(n.end - 6)?;
-            ensure!(
-                use_fixed == 1 && fixed > 10.0 && fixed < 400.0,
-                "проект использует темповую дорожку: этот случай пока не поддержан"
-            );
-            tempo = f64::from(fixed);
-            if count != 1 {
-                warn.add("в проекте есть темповая дорожка, но включён фиксированный темп");
-            }
-        } else if n.class == "MSignatureTrackEvent" && n.end - n.start >= 12 {
-            meter = (tree.bin.u16(n.start + 8)?, tree.bin.u16(n.start + 10)?);
-        }
-    }
-    Ok((
-        tempo,
-        (
-            if meter.0 == 0 { 4 } else { meter.0 },
-            if meter.1 == 0 { 4 } else { meter.1 },
-        ),
-    ))
-}
-
 fn list_node<'a>(tree: &'a Tree, node: &Node) -> Option<&'a Node> {
     node.children
         .iter()
@@ -178,19 +155,19 @@ fn list_node<'a>(tree: &'a Tree, node: &Node) -> Option<&'a Node> {
         .find(|n| matches!(n.class.as_str(), "MListNode" | "MTrackList"))
 }
 
-fn unit(tree: &Tree, holder: Option<&Node>, spt: f64, warn: &mut Warnings) -> Result<f64> {
+fn unit(tree: &Tree, holder: Option<&Node>, warn: &mut Warnings) -> Result<Base> {
     let Some(holder) = holder else {
-        return Ok(spt);
+        return Ok(Base::Musical);
     };
     let i = holder.start + 4 + tree.bin.size(holder.start)?;
     let kind = tree.bin.u32(i)?;
     if kind == 1 && tree.bin.f64(i + 4)? == 1.0 {
-        return Ok(1.0);
+        return Ok(Base::Linear);
     }
     if kind != 0 {
         warn.add("неизвестный тип временной базы (принят музыкальный)");
     }
-    Ok(spt)
+    Ok(Base::Musical)
 }
 
 fn event_times(bin: &Binary, node: &Node) -> Result<(f64, f64, f64)> {
@@ -247,7 +224,7 @@ fn channel(tree: &Tree, t: &Node, warn: &mut Warnings) -> Result<Channel> {
 fn read_tracks(
     tree: &Tree,
     pool: &mut AudioPool<'_>,
-    spt: f64,
+    clock: &Clock,
     warn: &mut Warnings,
 ) -> Result<Vec<Track>> {
     let mut depths = vec![0; tree.nodes.len()];
@@ -280,8 +257,8 @@ fn read_tracks(
         };
         if !t.folder {
             t.chan = channel(tree, node, warn)?;
-            let track_unit = unit(tree, holder, spt, warn)?;
-            t.linear = track_unit == 1.0;
+            let track_unit = unit(tree, holder, warn)?;
+            t.linear = track_unit == Base::Linear;
             for e in tree
                 .inside(id)
                 .filter(|e| tree.owner(e, TRACKS) == Some(id))
@@ -291,12 +268,12 @@ fn read_tracks(
                         .owner(e, PART_OR_TRACK)
                         .map(|id| &tree.nodes[id])
                         .filter(|n| n.class == "MAudioPartEvent");
-                    let pieces = pool.event(e, part, track_unit, spt, warn)?;
+                    let pieces = pool.event(e, part, track_unit, clock, warn)?;
                     t.events += usize::from(!pieces.is_empty());
                     t.audio.extend(pieces);
                 } else if node.class == "MMidiTrackEvent"
                     && e.class == "MMidiPartEvent"
-                    && let Some(part) = midi::part(tree, e, track_unit, spt, warn)?
+                    && let Some(part) = midi::part(tree, e, track_unit, clock, warn)?
                 {
                     t.midi.push(part);
                 }
@@ -308,7 +285,7 @@ fn read_tracks(
     Ok(out)
 }
 
-fn markers(tree: &Tree, spt: f64, warn: &mut Warnings) -> Result<Vec<(f64, String)>> {
+fn markers(tree: &Tree, clock: &Clock, warn: &mut Warnings) -> Result<Vec<(f64, String)>> {
     let mut times = Vec::new();
     for n in tree.nodes.iter().filter(|n| n.class == "MMarkerEvent") {
         let Some(id) = tree.owner(n, &["MMarkerTrackEvent", "PAudioClip"]) else {
@@ -318,7 +295,8 @@ fn markers(tree: &Tree, spt: f64, warn: &mut Warnings) -> Result<Vec<(f64, Strin
         if track.class != "MMarkerTrackEvent" {
             continue;
         }
-        let pos = tree.bin.f64(n.start + 2)? * unit(tree, list_node(tree, track), spt, warn)?;
+        let base = unit(tree, list_node(tree, track), warn)?;
+        let pos = clock.time(base, tree.bin.f64(n.start + 2)?);
         if (0.0..36_000.0).contains(&pos) {
             times.push(pos);
         }
@@ -351,14 +329,27 @@ fn report(
     let midi: usize = tracks.iter().map(|t| t.midi.len()).sum();
     let crossfades: usize = tracks.iter().map(|t| t.overlap.crossfade).sum();
     let covered: usize = tracks.iter().map(|t| t.overlap.covered).sum();
-    writeln!(
-        text,
-        "Темп {}, размер {}/{}, частота {} Гц",
-        report::bpm(project.bpm),
-        project.meter.0,
-        project.meter.1,
-        project.rate
-    )?;
+    write!(text, "Темп {}", report::bpm(project.bpm))?;
+    if project.tempo_map.len() > 1 {
+        let peak = project.tempo_map.iter().map(|p| p.1);
+        write!(
+            text,
+            " (темповая дорожка: изменений {}, от {} до {})",
+            project.tempo_map.len() - 1,
+            report::bpm(peak.clone().fold(f64::INFINITY, f64::min)),
+            report::bpm(peak.fold(f64::NEG_INFINITY, f64::max))
+        )?;
+    }
+    write!(text, ", размер {}/{}", project.meter.0, project.meter.1)?;
+    if !project.meters.is_empty() {
+        let list: Vec<_> = project
+            .meters
+            .iter()
+            .map(|(_, (n, d))| format!("{n}/{d}"))
+            .collect();
+        write!(text, " (затем {})", list.join(", "))?;
+    }
+    writeln!(text, ", частота {} Гц", project.rate)?;
     writeln!(
         text,
         "Дорожек и папок: {}; аудиособытий в оригинале: {events}; аудиоайтемов в REAPER: {}; MIDI-партий: {midi}",

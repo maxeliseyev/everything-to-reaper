@@ -201,6 +201,7 @@ pub(crate) fn convert(
         bpm: tempo.initial(),
         meter,
         tempo_map: tempo.envelope(),
+        meters: Vec::new(),
         markers,
         cursor: None,
         tracks: Vec::new(),

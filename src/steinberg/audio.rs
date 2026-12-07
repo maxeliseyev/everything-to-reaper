@@ -8,6 +8,7 @@ use anyhow::{Result, ensure};
 
 use super::{
     file::{Node, Tree},
+    tempo::{Base, Clock},
     unit,
 };
 use crate::{binary::find, media::MediaIndex, report::Warnings, rpp::Fade};
@@ -209,8 +210,8 @@ impl<'a> AudioPool<'a> {
         &mut self,
         event: &Node,
         part: Option<&Node>,
-        track_unit: f64,
-        spt: f64,
+        track_unit: Base,
+        clock: &Clock,
         warn: &mut Warnings,
     ) -> Result<Vec<Piece>> {
         let bin = &self.tree.bin;
@@ -247,7 +248,7 @@ impl<'a> AudioPool<'a> {
             volume = 1.0;
         }
         let mut item = Piece {
-            pos: start * track_unit,
+            pos: clock.time(track_unit, start),
             len: length / rate,
             offset: offset / rate,
             mute: bin.u16(event.start)? & 1 != 0,
@@ -259,10 +260,11 @@ impl<'a> AudioPool<'a> {
         };
         if let Some(part) = part {
             let (pstart, plen, poff) = super::event_times(bin, part)?;
-            let inner = unit(self.tree, self.tree.child(part, "MAudioPart"), spt, warn)?;
-            let lo = pstart * track_unit;
-            let hi = (pstart + plen) * track_unit;
-            item.pos = lo + (start - poff) * inner;
+            let inner = unit(self.tree, self.tree.child(part, "MAudioPart"), warn)?;
+            let lo = clock.time(track_unit, pstart);
+            let hi = clock.time(track_unit, pstart + plen);
+            let origin = clock.convert(track_unit, inner, pstart);
+            item.pos = clock.time(inner, origin + (start - poff));
             if item.pos < lo {
                 let cut = lo - item.pos;
                 item.pos = lo;

@@ -12,6 +12,8 @@ pub(crate) struct Project {
     pub bpm: f64,
     pub meter: (u16, u16),
     pub tempo_map: Vec<(f64, f64)>,
+    /// Time signature changes after the first, as (seconds, meter).
+    pub meters: Vec<(f64, (u16, u16))>,
     pub markers: Vec<(f64, String)>,
     pub cursor: Option<f64>,
     pub tracks: Vec<Track>,
@@ -97,7 +99,33 @@ pub(crate) fn quote(text: &str) -> String {
     format!("\"{}\"", text.replace('"', "'"))
 }
 
+/// (seconds, BPM, time signature starting there).
+type TempoPoint = (f64, f64, Option<(u16, u16)>);
+
 impl Project {
+    /// Tempo changes merged with meter changes; a meter change needs a tempo point.
+    fn tempo_points(&self) -> Vec<TempoPoint> {
+        let mut points: Vec<_> = self.tempo_map.iter().map(|&(t, b)| (t, b, None)).collect();
+        if self.meters.is_empty() {
+            return points;
+        }
+        if points.is_empty() {
+            points.push((0.0, self.bpm, None));
+        }
+        points[0].2 = Some(self.meter);
+        for &(time, meter) in &self.meters {
+            let i = points.partition_point(|p| p.0 < time - 1e-9);
+            match points.get_mut(i) {
+                Some(p) if (p.0 - time).abs() <= 1e-9 => p.2 = Some(meter),
+                _ => {
+                    let bpm = points[i.max(1) - 1].1;
+                    points.insert(i, (time, bpm, Some(meter)));
+                }
+            }
+        }
+        points
+    }
+
     pub fn render(&self, output_dir: &Path) -> Result<String, std::fmt::Error> {
         let mut out = String::from("<REAPER_PROJECT 0.1 \"7.0\" 0\n");
         writeln!(out, "  SAMPLERATE {} 1 0", self.rate)?;
@@ -106,10 +134,16 @@ impl Project {
             "  TEMPO {:.6} {} {}",
             self.bpm, self.meter.0, self.meter.1
         )?;
-        if !self.tempo_map.is_empty() {
+        let points = self.tempo_points();
+        if !points.is_empty() {
             out.push_str("  <TEMPOENVEX\n    ACT 1 -1\n");
-            for &(time, bpm) in &self.tempo_map {
-                writeln!(out, "    PT {time:.12} {bpm:.10} 1")?;
+            for (time, bpm, meter) in points {
+                write!(out, "    PT {time:.12} {bpm:.10} 1")?;
+                if let Some((num, den)) = meter {
+                    // REAPER packs a time signature as numerator + 65536 * denominator.
+                    write!(out, " {}", u32::from(num) + 65536 * u32::from(den))?;
+                }
+                out.push('\n');
             }
             out.push_str("  >\n");
         }
@@ -239,5 +273,28 @@ impl Audio {
             "      <SOURCE {kind}\n        FILE {}\n      >",
             quote(&file.to_string_lossy())
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn meter_changes_join_the_tempo_envelope() {
+        let project = Project {
+            rate: 48_000,
+            bpm: 105.0,
+            meter: (6, 4),
+            tempo_map: Vec::new(),
+            meters: vec![(99.5, (11, 8)), (102.5, (6, 4))],
+            markers: Vec::new(),
+            cursor: None,
+            tracks: Vec::new(),
+        };
+        let rpp = project.render(Path::new("/")).expect("render");
+        assert!(rpp.contains("    PT 0.000000000000 105.0000000000 1 262150\n"));
+        assert!(rpp.contains("    PT 99.500000000000 105.0000000000 1 524299\n"));
+        assert!(rpp.contains("    PT 102.500000000000 105.0000000000 1 262150\n"));
     }
 }

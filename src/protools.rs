@@ -182,6 +182,7 @@ pub(crate) fn convert(
             bpm,
             meter: (4, 4),
             tempo_map,
+            meters: Vec::new(),
             markers: info.markers.to_vec(),
             cursor,
             tracks,
